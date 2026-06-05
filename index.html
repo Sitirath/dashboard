@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suivi Revenus - Sitirath</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Segoe UI', sans-serif; background: #0a0a14; color: white; padding: 30px; }
+h1 { font-size: 28px; font-weight: 800; background: linear-gradient(90deg, #4ade80, #818cf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 5px; }
+.subtitle { color: rgba(255,255,255,0.4); font-size: 14px; margin-bottom: 30px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 30px; }
+.stat { background: #13131f; border: 1px solid rgba(255,255,255,0.05); border-radius: 15px; padding: 25px; }
+.stat .label { color: rgba(255,255,255,0.4); font-size: 12px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+.stat .value { font-size: 32px; font-weight: 800; }
+.green { color: #4ade80; }
+.blue { color: #818cf8; }
+.pink { color: #f472b6; }
+.form-card { background: #13131f; border: 1px solid rgba(255,255,255,0.05); border-radius: 15px; padding: 25px; margin-bottom: 30px; }
+.form-card h2 { font-size: 16px; margin-bottom: 20px; }
+.form-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 15px; }
+input, select { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 12px 15px; color: white; font-size: 14px; width: 100%; outline: none; }
+input::placeholder { color: rgba(255,255,255,0.3); }
+select option { background: #13131f; }
+.btn-add { background: linear-gradient(90deg, #4ade80, #818cf8); border: none; color: white; padding: 12px 30px; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; width: 100%; }
+.table-card { background: #13131f; border: 1px solid rgba(255,255,255,0.05); border-radius: 15px; padding: 25px; }
+.table-card h2 { font-size: 16px; margin-bottom: 20px; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; padding: 10px; font-size: 12px; color: rgba(255,255,255,0.3); text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+td { padding: 15px 10px; font-size: 14px; border-bottom: 1px solid rgba(255,255,255,0.03); }
+.badge { padding: 4px 12px; border-radius: 50px; font-size: 11px; font-weight: 600; }
+.badge.fiverr { background: rgba(74,222,128,0.1); color: #4ade80; }
+.badge.upwork { background: rgba(129,140,248,0.1); color: #818cf8; }
+.badge.autre { background: rgba(244,114,182,0.1); color: #f472b6; }
+.btn-delete { background: rgba(248,113,113,0.1); border: none; color: #f87171; padding: 5px 12px; border-radius: 8px; cursor: pointer; font-size: 12px; }
+.empty { text-align: center; padding: 40px; color: rgba(255,255,255,0.3); }
+</style>
+</head>
+<body>
+<h1>💰 Suivi de Revenus Freelance</h1>
+<p class="subtitle">Gérez vos missions Fiverr, Upwork et autres plateformes</p>
+
+<div class="stats">
+  <div class="stat">
+    <div class="label">Total des revenus</div>
+    <div class="value green" id="total">$0</div>
+  </div>
+  <div class="stat">
+    <div class="label">Nombre de missions</div>
+    <div class="value blue" id="count">0</div>
+  </div>
+  <div class="stat">
+    <div class="label">Revenu moyen</div>
+    <div class="value pink" id="average">$0</div>
+  </div>
+</div>
+
+<div class="form-card">
+  <h2>➕ Ajouter une mission</h2>
+  <div class="form-grid">
+    <input type="text" id="client" placeholder="Nom du client" />
+    <input type="text" id="service" placeholder="Service rendu" />
+    <input type="number" id="amount" placeholder="Montant ($)" />
+    <select id="platform">
+      <option value="">Plateforme</option>
+      <option value="fiverr">Fiverr</option>
+      <option value="upwork">Upwork</option>
+      <option value="autre">Autre</option>
+    </select>
+  </div>
+  <input type="date" id="date" style="margin-bottom:15px;width:250px" />
+  <br>
+  <button class="btn-add" onclick="addMission()">Ajouter la mission</button>
+</div>
+
+<div class="table-card">
+  <h2>📋 Historique des missions</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Client</th>
+        <th>Service</th>
+        <th>Montant</th>
+        <th>Plateforme</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody id="missions-list">
+      <tr><td colspan="6" class="empty">Aucune mission pour l'instant 😊</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<script>
+let missions = JSON.parse(localStorage.getItem('missions') || '[]');
+
+function save() {
+  localStorage.setItem('missions', JSON.stringify(missions));
+}
+
+function updateStats() {
+  const total = missions.reduce((sum, m) => sum + parseFloat(m.amount), 0);
+  document.getElementById('total').textContent = '$' + total.toFixed(2);
+  document.getElementById('count').textContent = missions.length;
+  document.getElementById('average').textContent = missions.length ? '$' + (total / missions.length).toFixed(2) : '$0';
+}
+
+function render() {
+  const tbody = document.getElementById('missions-list');
+  if (missions.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" class="empty">Aucune mission pour l\'instant 😊</td></tr>';
+    return;
+  }
+  tbody.innerHTML = missions.map((m, i) => `
+    <tr>
+      <td>${m.date}</td>
+      <td>${m.client}</td>
+      <td>${m.service}</td>
+      <td style="color:#4ade80;font-weight:700">$${parseFloat(m.amount).toFixed(2)}</td>
+      <td><span class="badge ${m.platform}">${m.platform}</span></td>
+      <td><button class="btn-delete" onclick="deleteMission(${i})">Supprimer</button></td>
+    </tr>
+  `).join('');
+  updateStats();
+}
+
+function addMission() {
+  const client = document.getElementById('client').value;
+  const service = document.getElementById('service').value;
+  const amount = document.getElementById('amount').value;
+  const platform = document.getElementById('platform').value;
+  const date = document.getElementById('date').value;
+  if (!client || !service || !amount || !platform || !date) {
+    alert('Remplis tous les champs !');
+    return;
+  }
+  missions.unshift({ client, service, amount, platform, date });
+  save();
+  render();
+  document.getElementById('client').value = '';
+  document.getElementById('service').value = '';
+  document.getElementById('amount').value = '';
+  document.getElementById('platform').value = '';
+  document.getElementById('date').value = '';
+}
+
+function deleteMission(i) {
+  missions.splice(i, 1);
+  save();
+  render();
+}
+
+render();
+</script>
+</body>
+</html>
